@@ -1,0 +1,41 @@
+# Steps for the PixelOS 17 build. The agent uploads this file with
+# `buildkite-agent pipeline upload`; the pipeline in Buildkite holds only that
+# one bootstrap step, so everything that defines the build lives here.
+steps:
+  - label: "PixelOS 17 RMX2020 (linux-large 8 vCPU / 32 GB)"
+    key: "build"
+    agents:
+      queue: "linux-large"
+    timeout_in_minutes: 480
+    artifact_paths:
+      - "artifacts/PixelOS*.zip"
+      - "artifacts/boot.img"
+      - "artifacts/recovery.img"
+      - "artifacts/dtbo.img"
+      - "artifacts/SHA256SUMS.txt"
+      - "artifacts/MD5SUMS.txt"
+      - "artifacts/diagnostics.txt"
+    command: |
+      set -uo pipefail
+      W="$$PWD/bkwork"
+      mkdir -p "$$W/android" "$$W/artifacts"
+      echo "=== disk on the job volume:"; df -h "$$W" | tail -n 2
+      cp buildkite/build.sh "$$W/build.sh"
+      echo "=== script lines: $$(wc -l < "$$W/build.sh")"
+      bash -n "$$W/build.sh" || { echo "=== syntax error in buildkite/build.sh, stopping"; exit 1; }
+      set +e
+      docker run --rm -i -v "$$W/build.sh:/build.sh:ro" -v "$$W/android:/android" -v "$$W/artifacts:/artifacts" ubuntu:24.04 bash /build.sh
+      rc=$$?
+      set -e
+      echo "=== build container exited $$rc"
+      ls -lh "$$W/artifacts" || true
+      if ls "$$W/artifacts"/PixelOS*.zip >/dev/null 2>&1; then
+        ( cd "$$W/artifacts" && sha256sum PixelOS*.zip *.img > SHA256SUMS.txt 2>/dev/null || true )
+        ( cd "$$W/artifacts" && md5sum PixelOS*.zip *.img > MD5SUMS.txt 2>/dev/null || true )
+        echo "=== hashes:"; cat "$$W/artifacts/SHA256SUMS.txt" 2>/dev/null || true
+      fi
+      mkdir -p artifacts
+      cp -f "$$W/artifacts"/* artifacts/ 2>/dev/null || true
+      echo "=== files that will be uploaded as artifacts:"; ls -lh artifacts || true
+      exit "$$rc"
+      
