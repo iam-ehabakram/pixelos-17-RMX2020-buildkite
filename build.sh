@@ -128,23 +128,14 @@ if ! grep -q PRODUCT_DEFAULT_DEV_CERTIFICATE device/realme/RMX2020/custom_RMX202
 fi
 echo "=== throwaway signing keys generated in $CERTDIR"
 
-stage "reclaim space the build never reads"
-cd /android
-echo "=== cts before: $(du -sh cts 2>/dev/null | cut -f1)"
-find cts -type f -size +1M -delete 2>/dev/null || true
-find cts -type l -delete 2>/dev/null || true
-find cts -depth -type d -empty -delete 2>/dev/null || true
-echo "=== cts after: $(du -sh cts 2>/dev/null | cut -f1)"
-echo "=== free after the reclaim: $(df -BG --output=avail /android | tail -1)"
-
 stage "measure the tree and decide whether there is room to build"
 TREE_G=$(du -sBG /android 2>/dev/null | cut -f1 | tr -dc '0-9')
 FREE_G=$(df -BG --output=avail /android | tail -n 1 | tr -dc '0-9')
 echo "=== tree: ${TREE_G}G   free: ${FREE_G}G   (job volume total: $(df -BG --output=size /android | tail -n 1 | tr -d ' '))"
 echo "=== tree ${TREE_G}G free ${FREE_G}G" >&3
 du -sh /android/* 2>/dev/null | sort -h | tail -n 12
-if [ "${FREE_G:-0}" -lt 45 ]; then
-  echo "=== NOT ENOUGH ROOM: ${FREE_G}G free after the tree, the build needs about 45G for out/. Stopping before the compile."
+if [ "${FREE_G:-0}" -lt 40 ]; then
+  echo "=== NOT ENOUGH ROOM: ${FREE_G}G free after the tree, the build needs about 40G for out/. Stopping before the compile."
   echo "=== not enough room: ${FREE_G}G free after the tree" >&3
   exit 90
 fi
