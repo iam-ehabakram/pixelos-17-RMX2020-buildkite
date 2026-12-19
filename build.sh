@@ -115,7 +115,7 @@ for f in build/envsetup.sh \
          device/realme/RMX2020/custom_RMX2020.mk \
          device/realme/RMX2020/device.mk \
          device/realme/RMX2020/BoardConfig.mk \
-         vendor/realme/RMX2020/vendor.mk \
+         vendor/realme/RMX2020/RMX2020-vendor.mk \
          kernel/realme/RMX2020/Makefile \
          prebuilts/sdk/Android.bp ; do
   if [ -e "$f" ]; then echo "HAVE $f"; else echo "MISSING $f"; exit 1; fi
@@ -132,6 +132,29 @@ if ! grep -q PRODUCT_DEFAULT_DEV_CERTIFICATE device/realme/RMX2020/custom_RMX202
   echo "PRODUCT_DEFAULT_DEV_CERTIFICATE := /root/.android-certs/releasekey" >> device/realme/RMX2020/custom_RMX2020.mk
 fi
 echo "=== throwaway signing keys generated for this build"
+
+stage "reclaim space the build never reads"
+cd /android
+CLANG_DEFAULT=$(grep -m1 -oE 'clang-r[0-9]+[a-z]?' build/soong/cc/config/global.go 2>/dev/null || true)
+if [ -z "$CLANG_DEFAULT" ]; then
+  echo "=== could not read the default clang version; keeping every toolchain"
+else
+  KEEP="$CLANG_DEFAULT $( (grep -rhoE --include='*.mk' --include='*.bp' --include='*.sh' 'clang-r[0-9]+[a-z]?' device vendor 2>/dev/null || true) | sort -u | tr '\n' ' ')"
+  echo "=== clang versions kept: $KEEP"
+  for d in prebuilts/clang/host/linux-x86/clang-r*; do
+    [ -d "$d" ] || continue
+    b=$(basename "$d"); keep=0
+    for k in $KEEP; do case "$b" in "$k"*) keep=1 ;; esac; done
+    if [ "$keep" = 1 ]; then echo "KEEP $b"; else echo "REMOVE $b"; rm -rf "$d"; fi
+  done
+fi
+du -sh prebuilts/clang/host/linux-x86 2>/dev/null || true
+echo "=== cts before: $(du -sh cts 2>/dev/null | cut -f1)"
+find cts -type f -size +1M -delete 2>/dev/null || true
+find cts -type l -delete 2>/dev/null || true
+find cts -depth -type d -empty -delete 2>/dev/null || true
+echo "=== cts after: $(du -sh cts 2>/dev/null | cut -f1)"
+echo "=== free after the reclaim: $(df -BG --output=avail /android | tail -1)"
 
 stage "measure the tree and decide whether there is room to build"
 TREE_G=$(du -sBG /android 2>/dev/null | cut -f1 | tr -dc '0-9')
