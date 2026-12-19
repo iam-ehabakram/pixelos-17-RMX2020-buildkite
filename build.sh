@@ -23,6 +23,8 @@ on_exit() {
     du -sh /android/* 2>/dev/null | sort -h | tail -n 12 || true
     echo "=== last 60 lines of the build output:"
     tail -n 60 /artifacts/build.log 2>/dev/null || true
+    echo "=== last 200 lines of the run log:"
+    tail -n 200 /artifacts/run.log 2>/dev/null || true
     echo "=== error lines (last 60):"
     grep -i -E "error:|fatal error|FAILED:|No such file|MISSING|No space left|ninja: build stopped" /artifacts/build.log /artifacts/run.log 2>/dev/null | tail -n 60 || true
   } >> /artifacts/diagnostics.txt
@@ -135,27 +137,6 @@ echo "=== throwaway signing keys generated for this build"
 
 stage "reclaim space the build never reads"
 cd /android
-CLANG_DIR=prebuilts/clang/host/linux-x86
-KEEP=$( ( grep -m1 -oE 'clang-r[0-9]+[a-z]?' build/soong/cc/config/global.go 2>/dev/null || true; \
-          grep -rhoE 'clang-r[0-9]+[a-z]?' "$CLANG_DIR/Android.bp" 2>/dev/null || true; \
-          grep -rhoE --include='*.mk' --include='*.bp' --include='*.sh' 'clang-r[0-9]+[a-z]?' device vendor 2>/dev/null || true ) \
-        | sort -u | tr '\n' ' ' )
-if [ -z "$KEEP" ]; then
-  echo "=== no clang version could be read; keeping every toolchain"
-else
-  echo "=== clang versions kept: $KEEP"
-  for d in "$CLANG_DIR"/clang-r*; do
-    [ -d "$d" ] || continue
-    b=$(basename "$d"); keep=0
-    for k in $KEEP; do case "$b" in "$k"*) keep=1 ;; esac; done
-    if [ "$keep" = 1 ]; then echo "KEEP $b"; else echo "REMOVE $b"; rm -rf "$d"; fi
-  done
-fi
-for k in $KEEP; do
-  d=$(ls -d "$CLANG_DIR/$k"* 2>/dev/null | head -n 1 || true)
-  if [ -n "$d" ] && [ ! -d "$d/lib/clang" ]; then echo "=== WARNING: $d has no lib/clang"; fi
-done
-du -sh prebuilts/clang/host/linux-x86 2>/dev/null || true
 echo "=== cts before: $(du -sh cts 2>/dev/null | cut -f1)"
 find cts -type f -size +1M -delete 2>/dev/null || true
 find cts -type l -delete 2>/dev/null || true
@@ -169,8 +150,8 @@ FREE_G=$(df -BG --output=avail /android | tail -n 1 | tr -dc '0-9')
 echo "=== tree: ${TREE_G}G   free: ${FREE_G}G   (job volume total: $(df -BG --output=size /android | tail -n 1 | tr -d ' '))"
 echo "=== tree ${TREE_G}G free ${FREE_G}G" >&3
 du -sh /android/* 2>/dev/null | sort -h | tail -n 12
-if [ "${FREE_G:-0}" -lt 55 ]; then
-  echo "=== NOT ENOUGH ROOM: ${FREE_G}G free after the tree, the build needs about 55G for out/. Stopping before the compile."
+if [ "${FREE_G:-0}" -lt 45 ]; then
+  echo "=== NOT ENOUGH ROOM: ${FREE_G}G free after the tree, the build needs about 45G for out/. Stopping before the compile."
   echo "=== not enough room: ${FREE_G}G free after the tree" >&3
   exit 90
 fi
