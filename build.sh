@@ -60,14 +60,6 @@ git config --global user.email "ehabakram2010@gmail.com"
 git config --global color.ui false
 repo init -u https://github.com/PixelOS-AOSP/android_manifest.git -b seventeen --depth=1 --git-lfs -g default,-darwin,-mips,-notdefault
 
-mkdir -p .repo/local_manifests
-cat > .repo/local_manifests/drop.xml <<'XML'
-<?xml version="1.0" encoding="UTF-8"?>
-<manifest>
-  <remove-project name="platform/prebuilts/qemu-kernel" />
-  <remove-project name="platform/prebuilts/android-emulator" />
-</manifest>
-XML
 echo "=== local manifest in place"
 
 stage "repo sync"
