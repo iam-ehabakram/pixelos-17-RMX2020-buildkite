@@ -84,7 +84,6 @@ cd /android
 du -sh .repo 2>/dev/null || true
 rm -rf .repo
 find . -type d -name .git -prune -exec rm -rf {} + 2>/dev/null || true
-rm -rf prebuilts/*/darwin-x86 prebuilts/*/*/darwin-x86 prebuilts/*/windows* prebuilts/*/*/windows*
 echo "=== disk after dropping the metadata"; df -h /android
 
 stage "clone the device, kernel and vendor trees"
