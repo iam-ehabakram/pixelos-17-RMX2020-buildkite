@@ -64,8 +64,6 @@ mkdir -p .repo/local_manifests
 cat > .repo/local_manifests/drop.xml <<'XML'
 <?xml version="1.0" encoding="UTF-8"?>
 <manifest>
-  <remove-project name="platform/test/vts-testcase/hal" />
-  <remove-project name="platform/test/vts-testcase/kernel" />
   <remove-project name="platform/prebuilts/qemu-kernel" />
   <remove-project name="platform/prebuilts/android-emulator" />
 </manifest>
