@@ -20,9 +20,9 @@ steps:
       W="$$PWD/bkwork"
       mkdir -p "$$W/android" "$$W/artifacts"
       echo "=== disk on the job volume:"; df -h "$$W" | tail -n 2
-      cp buildkite/build.sh "$$W/build.sh"
+      cp build.sh "$$W/build.sh"
       echo "=== script lines: $$(wc -l < "$$W/build.sh")"
-      bash -n "$$W/build.sh" || { echo "=== syntax error in buildkite/build.sh, stopping"; exit 1; }
+      bash -n "$$W/build.sh" || { echo "=== syntax error in build.sh, stopping"; exit 1; }
       set +e
       docker run --rm -i -v "$$W/build.sh:/build.sh:ro" -v "$$W/android:/android" -v "$$W/artifacts:/artifacts" ubuntu:24.04 bash /build.sh
       rc=$$?
