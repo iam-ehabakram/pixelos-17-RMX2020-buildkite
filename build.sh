@@ -135,19 +135,26 @@ echo "=== throwaway signing keys generated for this build"
 
 stage "reclaim space the build never reads"
 cd /android
-CLANG_DEFAULT=$(grep -m1 -oE 'clang-r[0-9]+[a-z]?' build/soong/cc/config/global.go 2>/dev/null || true)
-if [ -z "$CLANG_DEFAULT" ]; then
-  echo "=== could not read the default clang version; keeping every toolchain"
+CLANG_DIR=prebuilts/clang/host/linux-x86
+KEEP=$( ( grep -m1 -oE 'clang-r[0-9]+[a-z]?' build/soong/cc/config/global.go 2>/dev/null || true; \
+          grep -rhoE 'clang-r[0-9]+[a-z]?' "$CLANG_DIR/Android.bp" 2>/dev/null || true; \
+          grep -rhoE --include='*.mk' --include='*.bp' --include='*.sh' 'clang-r[0-9]+[a-z]?' device vendor 2>/dev/null || true ) \
+        | sort -u | tr '\n' ' ' )
+if [ -z "$KEEP" ]; then
+  echo "=== no clang version could be read; keeping every toolchain"
 else
-  KEEP="$CLANG_DEFAULT $( (grep -rhoE --include='*.mk' --include='*.bp' --include='*.sh' 'clang-r[0-9]+[a-z]?' device vendor 2>/dev/null || true) | sort -u | tr '\n' ' ')"
   echo "=== clang versions kept: $KEEP"
-  for d in prebuilts/clang/host/linux-x86/clang-r*; do
+  for d in "$CLANG_DIR"/clang-r*; do
     [ -d "$d" ] || continue
     b=$(basename "$d"); keep=0
     for k in $KEEP; do case "$b" in "$k"*) keep=1 ;; esac; done
     if [ "$keep" = 1 ]; then echo "KEEP $b"; else echo "REMOVE $b"; rm -rf "$d"; fi
   done
 fi
+for k in $KEEP; do
+  d=$(ls -d "$CLANG_DIR/$k"* 2>/dev/null | head -n 1 || true)
+  if [ -n "$d" ] && [ ! -d "$d/lib/clang" ]; then echo "=== WARNING: $d has no lib/clang"; fi
+done
 du -sh prebuilts/clang/host/linux-x86 2>/dev/null || true
 echo "=== cts before: $(du -sh cts 2>/dev/null | cut -f1)"
 find cts -type f -size +1M -delete 2>/dev/null || true
