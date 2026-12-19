@@ -148,16 +148,24 @@ export WITH_DEXPREOPT=false
 export _JAVA_OPTIONS="-Xmx6g"
 export LC_ALL=C
 source build/envsetup.sh
-# build #10: soong_build was OOM-killed (exit 137) while analyzing Android.bp on the 32G shape
-free -m 2>/dev/null | sed -n '1,3p' >&3 || true
+# build #10 and #11: soong_build was OOM-killed (exit 137) while analyzing Android.bp on the 32G shape
+{
+  echo "=== memory at lunch:"; free -m || true
+  echo "=== cgroup memory limits:"; cat /sys/fs/cgroup/memory.max 2>/dev/null || cat /sys/fs/cgroup/memory/memory.limit_in_bytes 2>/dev/null || echo unknown
+  echo "=== swap before:"; swapon --show 2>/dev/null || echo none
+} >> /artifacts/diagnostics.txt
 if [ ! -f /swapfile ]; then
-  fallocate -l 8G /swapfile 2>/dev/null && chmod 600 /swapfile && mkswap /swapfile >/dev/null 2>&1 && swapon /swapfile 2>/dev/null \
-    && echo "=== 8G swapfile active: $(swapon --show=NAME,SIZE --noheadings 2>/dev/null | tr '\n' ' ')" >&3 \
-    || { echo "=== swap not permitted in this container" >&3; rm -f /swapfile; }
+  if fallocate -l 12G /swapfile 2>/dev/null && chmod 600 /swapfile && mkswap /swapfile >/dev/null 2>&1 && swapon /swapfile 2>/dev/null; then
+    echo "=== swap enabled" >> /artifacts/diagnostics.txt
+  else
+    echo "=== swap not permitted in this container" >> /artifacts/diagnostics.txt
+    rm -f /swapfile
+  fi
+  swapon --show >> /artifacts/diagnostics.txt 2>&1 || true
 fi
-export GOGC=30
-export GOMEMLIMIT=26GiB
-echo "=== GOGC=$GOGC GOMEMLIMIT=$GOMEMLIMIT" >&3
+export GOGC=10
+export GOMEMLIMIT=24GiB
+echo "=== GOGC=$GOGC GOMEMLIMIT=$GOMEMLIMIT" >> /artifacts/diagnostics.txt
 for f in frameworks/base/media/lib/remotedisplay/Android.bp frameworks/base/libs/usb/Android.bp frameworks/base/location/lib/Android.bp; do
   perl -0pi -e 's/(java_sdk_library \{\s*\n\s*name: "[^"]+",)/$1\n    unsafe_ignore_missing_latest_api: true,/' "$f"
   if grep -q 'unsafe_ignore_missing_latest_api: true' "$f"; then echo "patched $f"; else echo "PATCH FAILED $f"; exit 1; fi
