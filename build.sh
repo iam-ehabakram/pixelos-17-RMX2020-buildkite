@@ -113,16 +113,20 @@ for f in build/envsetup.sh \
 done
 
 stage "signing keys"
-mkdir -p /root/.android-certs
+# The keys have to live inside the source tree: soong globs the certificate
+# directory, and a path outside the tree makes its glob panic
+# ("panic in GenerateBuildActions for module com.android.*.key").
+CERTDIR=device/realme/RMX2020/security
+mkdir -p "$CERTDIR"
 subject='/C=EG/ST=Giza/L=Giza/O=PixelOS/OU=Android/CN=PixelOS/emailAddress=ehabakram2010@gmail.com'
 for x in releasekey platform shared media networkstack nfc testkey bluetooth sdk_sandbox verifiedboot; do
-  echo "" | ./development/tools/make_key /root/.android-certs/$x "$subject" >/dev/null 2>&1 || echo "=== make_key failed for $x"
+  echo "" | ./development/tools/make_key "$CERTDIR/$x" "$subject" >/dev/null 2>&1 || echo "=== make_key failed for $x"
 done
-ls -1 /root/.android-certs
+ls -1 "$CERTDIR"
 if ! grep -q PRODUCT_DEFAULT_DEV_CERTIFICATE device/realme/RMX2020/custom_RMX2020.mk; then
-  echo "PRODUCT_DEFAULT_DEV_CERTIFICATE := /root/.android-certs/releasekey" >> device/realme/RMX2020/custom_RMX2020.mk
+  echo "PRODUCT_DEFAULT_DEV_CERTIFICATE := $CERTDIR/releasekey" >> device/realme/RMX2020/custom_RMX2020.mk
 fi
-echo "=== throwaway signing keys generated for this build"
+echo "=== throwaway signing keys generated in $CERTDIR"
 
 stage "reclaim space the build never reads"
 cd /android
